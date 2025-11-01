@@ -1,0 +1,990 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Enzyme Simulation</title>
+    <meta name="description" content="Interactive enzyme simulation showing how amylase and maltase catalyze the breakdown of starch into glucose. Adjust temperature, pH, and enzyme concentrations to observe reaction rates.">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f8f9fa;
+            color: #2c3e50;
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 1rem;
+        }
+
+        h1 {
+            font-size: clamp(1.5rem, 5vw, 2.5rem);
+            font-weight: bold;
+            margin-bottom: 0.75rem;
+            color: #2c3e50;
+        }
+
+        .intro {
+            margin-bottom: 1.5rem;
+            max-width: 900px;
+        }
+
+        .intro p {
+            margin-bottom: 0.75rem;
+            color: #2c3e50;
+            font-size: clamp(0.875rem, 2.5vw, 1rem);
+        }
+
+        .simulation-box {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .simulation-box h2 {
+            font-size: clamp(1.25rem, 4vw, 1.75rem);
+            font-weight: bold;
+            margin-bottom: 1rem;
+            color: #2c3e50;
+        }
+
+        .simulation-layout {
+            display: flex;
+            gap: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .controls-panel {
+            width: 100%;
+            min-width: auto;
+        }
+
+        .control-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .control-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+            min-height: 28px;
+        }
+
+        .control-label label {
+            font-size: clamp(0.875rem, 2.5vw, 0.95rem);
+            font-weight: 500;
+            color: #2c3e50;
+        }
+
+        .control-label span {
+            font-size: clamp(0.95rem, 3vw, 1.1rem);
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            outline: none;
+            -webkit-appearance: none;
+            touch-action: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 44px;
+            height: 44px;
+            background: #3b82f6;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 44px;
+            height: 44px;
+            background: #3b82f6;
+            border-radius: 50%;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        input[type="range"]:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .button-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.75rem;
+            margin-top: 1.5rem;
+        }
+
+        button {
+            padding: 0.875rem 1rem;
+            font-size: clamp(0.875rem, 2.5vw, 1rem);
+            font-weight: 500;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            min-height: 48px;
+            touch-action: manipulation;
+        }
+
+        .btn-primary {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #2563eb;
+        }
+
+        .btn-primary:active:not(:disabled) {
+            background: #1d4ed8;
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: #e5e7eb;
+            color: #374151;
+        }
+
+        .btn-secondary:hover {
+            background: #d1d5db;
+        }
+
+        .btn-secondary:active {
+            background: #c0c4cc;
+        }
+
+        .btn-pause {
+            background: #f59e0b;
+            color: white;
+            grid-column: span 2;
+        }
+
+        .btn-pause:hover:not(:disabled) {
+            background: #d97706;
+        }
+
+        .btn-pause:active:not(:disabled) {
+            background: #b45309;
+        }
+
+        .visualization-area {
+            flex: 1;
+            width: 100%;
+            min-width: auto;
+        }
+
+        .counts-display {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+            padding: 0.75rem;
+            background: #f8f9fa;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .count-item {
+            padding: 0.5rem;
+        }
+
+        .count-label {
+            font-size: clamp(0.75rem, 2vw, 0.875rem);
+            font-weight: 500;
+            color: #6b7280;
+            margin-bottom: 0.25rem;
+        }
+
+        .count-value {
+            font-size: clamp(1.25rem, 4vw, 1.75rem);
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            touch-action: none;
+        }
+
+        .chart-container {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .chart-container h3 {
+            font-size: clamp(1rem, 3vw, 1.25rem);
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+            color: #2c3e50;
+        }
+
+        .molecule-key {
+            display: flex;
+            gap: 1rem;
+            padding: 0.75rem;
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .key-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .key-item span {
+            font-size: clamp(0.8rem, 2.5vw, 0.95rem);
+            font-weight: 500;
+            color: #2c3e50;
+        }
+
+        @media (min-width: 768px) {
+            .container {
+                padding: 2rem;
+            }
+
+            .simulation-box {
+                padding: 2rem;
+            }
+
+            .simulation-layout {
+                gap: 2rem;
+            }
+
+            .controls-panel {
+                width: 320px;
+                min-width: 320px;
+            }
+
+            .visualization-area {
+                min-width: 400px;
+            }
+
+            .button-group {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .btn-pause {
+                grid-column: span 2;
+            }
+
+            .chart-container {
+                padding: 1.5rem;
+            }
+
+            .molecule-key {
+                padding: 1rem;
+                gap: 2rem;
+                justify-content: flex-start;
+            }
+        }
+
+        @media (max-width: 767px) {
+            .simulation-layout {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="intro">
+            <h1>Enzyme</h1>
+            <p>Enzymes are proteins that increase the rate of biological reactions. This simulation can be used to test how factors such as temperature, pH, and concentrations affect the reaction rates of two different enzymes in a biochemical pathway. In the simulation, amylase catalyzes the breakdown of a simplified starch molecule into maltose. Maltase catalyzes the conversion of maltose to glucose.</p>
+            <p>To run the simulation, set the variables and click "Run Simulation." Use "Pause" to pause or resume. Click "Reset" to start over.</p>
+        </div>
+
+        <div class="simulation-box">
+            <h2>Enzyme Simulation</h2>
+            <div class="simulation-layout">
+                <div class="controls-panel">
+                    <div class="control-group">
+                        <div class="control-label">
+                            <label>Starch:</label>
+                            <span id="starch-value">2.5</span>
+                        </div>
+                        <input type="range" id="starch" min="0" max="5" step="0.1" value="2.5">
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label">
+                            <label>Maltose:</label>
+                            <span id="maltose-value">0</span>
+                        </div>
+                        <input type="range" id="maltose" min="0" max="10" step="0.1" value="0">
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label">
+                            <label>Glucose:</label>
+                            <span id="glucose-value">0</span>
+                        </div>
+                        <input type="range" id="glucose" min="0" max="20" step="0.1" value="0">
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label">
+                            <label>Amylase:</label>
+                            <span id="amylase-value">1</span>
+                        </div>
+                        <input type="range" id="amylase" min="0" max="5" step="0.1" value="1">
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label">
+                            <label>Maltase:</label>
+                            <span id="maltase-value">1</span>
+                        </div>
+                        <input type="range" id="maltase" min="0" max="5" step="0.1" value="1">
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label">
+                            <label>Amylase Inhibitor:</label>
+                            <span id="inhibitor-value">0</span>
+                        </div>
+                        <input type="range" id="inhibitor" min="0" max="5" step="0.1" value="0">
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label">
+                            <label>Temperature:</label>
+                            <span id="temperature-value">35 °C</span>
+                        </div>
+                        <input type="range" id="temperature" min="0" max="100" step="1" value="35">
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label">
+                            <label>pH:</label>
+                            <span id="ph-value">7</span>
+                        </div>
+                        <input type="range" id="ph" min="0" max="14" step="0.1" value="7">
+                    </div>
+
+                    <div class="button-group">
+                        <button id="run-btn" class="btn-primary">Run Simulation</button>
+                        <button id="reset-btn" class="btn-secondary">Reset</button>
+                        <button id="pause-btn" class="btn-pause" disabled>Pause</button>
+                    </div>
+                </div>
+
+                <div class="visualization-area">
+                    <div class="counts-display">
+                        <div class="count-item">
+                            <div class="count-label">Starch</div>
+                            <div class="count-value" id="display-starch">2.5</div>
+                        </div>
+                        <div class="count-item">
+                            <div class="count-label">Maltose</div>
+                            <div class="count-value" id="display-maltose">0.0</div>
+                        </div>
+                        <div class="count-item">
+                            <div class="count-label">Glucose</div>
+                            <div class="count-value" id="display-glucose">0.0</div>
+                        </div>
+                    </div>
+                    <div class="canvas-container">
+                        <canvas id="simulation-canvas"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <h3>Concentration Over Time</h3>
+            <canvas id="chart-canvas"></canvas>
+        </div>
+
+        <div class="molecule-key">
+            <div class="key-item">
+                <svg width="60" height="20" viewBox="0 0 60 20">
+                    <circle cx="6" cy="10" r="6" fill="#4A90E2" stroke="#2E5C8A" stroke-width="2"/>
+                    <circle cx="18" cy="10" r="6" fill="#4A90E2" stroke="#2E5C8A" stroke-width="2"/>
+                    <circle cx="30" cy="10" r="6" fill="#4A90E2" stroke="#2E5C8A" stroke-width="2"/>
+                    <circle cx="42" cy="10" r="6" fill="#4A90E2" stroke="#2E5C8A" stroke-width="2"/>
+                    <circle cx="54" cy="10" r="6" fill="#4A90E2" stroke="#2E5C8A" stroke-width="2"/>
+                </svg>
+                <span>Starch</span>
+            </div>
+            <div class="key-item">
+                <svg width="30" height="20" viewBox="0 0 30 20">
+                    <circle cx="6" cy="10" r="6" fill="#4A90E2" stroke="#2E5C8A" stroke-width="2"/>
+                    <circle cx="18" cy="10" r="6" fill="#4A90E2" stroke="#2E5C8A" stroke-width="2"/>
+                </svg>
+                <span>Maltose</span>
+            </div>
+            <div class="key-item">
+                <svg width="16" height="20" viewBox="0 0 16 20">
+                    <circle cx="8" cy="10" r="6" fill="#4A90E2" stroke="#2E5C8A" stroke-width="2"/>
+                </svg>
+                <span>Glucose</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isRunning = false;
+        let isPaused = false;
+        let molecules = [];
+        let chartData = [];
+        let startTime = 0;
+        let lastUpdate = 0;
+        let pausedTime = 0;
+        let totalPausedDuration = 0;
+        let animationId = null;
+
+        const canvas = document.getElementById('simulation-canvas');
+        const ctx = canvas.getContext('2d');
+        const chartCanvas = document.getElementById('chart-canvas');
+        const chartCtx = chartCanvas.getContext('2d');
+
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            const rect = container.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            
+            const width = Math.floor(rect.width);
+            const height = Math.floor(width * 0.625);
+            
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            canvas.style.width = width + 'px';
+            canvas.style.height = height + 'px';
+            
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.scale(dpr, dpr);
+
+            const chartWidth = Math.floor(rect.width);
+            const chartHeight = Math.floor(Math.min(chartWidth * 0.4, 400));
+            
+            chartCanvas.width = chartWidth * dpr;
+            chartCanvas.height = chartHeight * dpr;
+            chartCanvas.style.width = chartWidth + 'px';
+            chartCanvas.style.height = chartHeight + 'px';
+            
+            chartCtx.setTransform(1, 0, 0, 1, 0, 0);
+            chartCtx.scale(dpr, dpr);
+            
+            if (molecules.length > 0) {
+                renderCurrentFrame();
+            }
+            
+            if (chartData.length > 0) {
+                drawChart();
+            }
+        }
+
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        const sliders = {
+            starch: document.getElementById('starch'),
+            maltose: document.getElementById('maltose'),
+            glucose: document.getElementById('glucose'),
+            amylase: document.getElementById('amylase'),
+            maltase: document.getElementById('maltase'),
+            inhibitor: document.getElementById('inhibitor'),
+            temperature: document.getElementById('temperature'),
+            ph: document.getElementById('ph')
+        };
+
+        const displays = {
+            starch: document.getElementById('display-starch'),
+            maltose: document.getElementById('display-maltose'),
+            glucose: document.getElementById('display-glucose')
+        };
+
+        const runBtn = document.getElementById('run-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const pauseBtn = document.getElementById('pause-btn');
+
+        Object.keys(sliders).forEach(key => {
+            const slider = sliders[key];
+            const display = document.getElementById(`${key}-value`);
+            
+            slider.addEventListener('input', (e) => {
+                const value = parseFloat(e.target.value);
+                if (key === 'temperature') {
+                    display.textContent = `${value} °C`;
+                } else {
+                    display.textContent = value.toFixed(1);
+                }
+            });
+        });
+
+        function initializeMolecules() {
+            molecules = [];
+            const width = canvas.width / (window.devicePixelRatio || 1);
+            const height = canvas.height / (window.devicePixelRatio || 1);
+
+            const starchCount = parseFloat(sliders.starch.value);
+            const maltoseCount = parseFloat(sliders.maltose.value);
+            const glucoseCount = parseFloat(sliders.glucose.value);
+
+            for (let i = 0; i < starchCount; i++) {
+                molecules.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    vx: (Math.random() - 0.5) * 2,
+                    vy: (Math.random() - 0.5) * 2,
+                    type: 'starch'
+                });
+            }
+
+            for (let i = 0; i < maltoseCount; i++) {
+                molecules.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    vx: (Math.random() - 0.5) * 2,
+                    vy: (Math.random() - 0.5) * 2,
+                    type: 'maltose'
+                });
+            }
+
+            for (let i = 0; i < glucoseCount; i++) {
+                molecules.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    vx: (Math.random() - 0.5) * 2,
+                    vy: (Math.random() - 0.5) * 2,
+                    type: 'glucose'
+                });
+            }
+        }
+
+        function drawMolecule(x, y, type) {
+            ctx.fillStyle = '#4A90E2';
+            ctx.strokeStyle = '#2E5C8A';
+            ctx.lineWidth = 2;
+
+            const scale = Math.min(canvas.width, canvas.height) / 800;
+            const radius = 8 * scale;
+            const spacing = 12 * scale;
+
+            if (type === 'starch') {
+                for (let i = 0; i < 5; i++) {
+                    ctx.beginPath();
+                    ctx.arc(x + i * spacing, y, radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+            } else if (type === 'maltose') {
+                for (let i = 0; i < 2; i++) {
+                    ctx.beginPath();
+                    ctx.arc(x + i * spacing, y, radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+            } else {
+                ctx.beginPath();
+                ctx.arc(x, y, radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+        }
+
+        function renderCurrentFrame() {
+            const width = canvas.width / (window.devicePixelRatio || 1);
+            const height = canvas.height / (window.devicePixelRatio || 1);
+            
+            ctx.clearRect(0, 0, width, height);
+            
+            molecules.forEach(molecule => {
+                drawMolecule(molecule.x, molecule.y, molecule.type);
+            });
+        }
+
+        function updateCountsDisplay() {
+            const counts = molecules.reduce((acc, m) => {
+                acc[m.type]++;
+                return acc;
+            }, { starch: 0, maltose: 0, glucose: 0 });
+
+            displays.starch.textContent = counts.starch.toFixed(1);
+            displays.maltose.textContent = counts.maltose.toFixed(1);
+            displays.glucose.textContent = counts.glucose.toFixed(1);
+
+            return counts;
+        }
+
+        function drawChart() {
+            const width = chartCanvas.width / (window.devicePixelRatio || 1);
+            const height = chartCanvas.height / (window.devicePixelRatio || 1);
+            const isMobile = width < 500;
+            
+            const paddingLeft = isMobile ? 45 : 60;
+            const paddingRight = isMobile ? 15 : 30;
+            const paddingTop = isMobile ? 15 : 20;
+            const paddingBottom = isMobile ? 50 : 40;
+
+            chartCtx.clearRect(0, 0, width, height);
+
+            if (chartData.length < 2) return;
+
+            const maxTime = Math.max(...chartData.map(d => d.time));
+            const maxConcentration = Math.max(
+                ...chartData.map(d => Math.max(d.starch, d.maltose, d.glucose))
+            );
+
+            chartCtx.strokeStyle = '#e0e0e0';
+            chartCtx.lineWidth = 1;
+            chartCtx.beginPath();
+            chartCtx.moveTo(paddingLeft, paddingTop);
+            chartCtx.lineTo(paddingLeft, height - paddingBottom);
+            chartCtx.lineTo(width - paddingRight, height - paddingBottom);
+            chartCtx.stroke();
+
+            chartCtx.strokeStyle = '#f0f0f0';
+            chartCtx.setLineDash([5, 5]);
+            const gridLines = isMobile ? 4 : 5;
+            for (let i = 0; i <= gridLines; i++) {
+                const y = paddingTop + (height - paddingTop - paddingBottom) * i / gridLines;
+                chartCtx.beginPath();
+                chartCtx.moveTo(paddingLeft, y);
+                chartCtx.lineTo(width - paddingRight, y);
+                chartCtx.stroke();
+            }
+            chartCtx.setLineDash([]);
+
+            const fontSize = isMobile ? Math.max(10, width * 0.028) : Math.max(11, width * 0.012);
+            chartCtx.fillStyle = '#2c3e50';
+            chartCtx.font = fontSize + 'px sans-serif';
+            chartCtx.textAlign = 'right';
+            
+            for (let i = 0; i <= gridLines; i++) {
+                const y = paddingTop + (height - paddingTop - paddingBottom) * i / gridLines;
+                const value = (maxConcentration * (gridLines - i) / gridLines).toFixed(1);
+                chartCtx.fillText(value, paddingLeft - 8, y + 4);
+            }
+
+            chartCtx.textAlign = 'center';
+            chartCtx.fillText('Time (s)', width / 2, height - (isMobile ? 5 : 8));
+            
+            if (!isMobile) {
+                chartCtx.save();
+                chartCtx.translate(12, height / 2);
+                chartCtx.rotate(-Math.PI / 2);
+                chartCtx.fillText('Concentration', 0, 0);
+                chartCtx.restore();
+            }
+
+            const scaleX = (width - paddingLeft - paddingRight) / maxTime;
+            const scaleY = (height - paddingTop - paddingBottom) / maxConcentration;
+
+            function drawLine(property, color) {
+                chartCtx.strokeStyle = color;
+                chartCtx.lineWidth = isMobile ? 2.5 : 2;
+                chartCtx.beginPath();
+                
+                chartData.forEach((point, i) => {
+                    const x = paddingLeft + point.time * scaleX;
+                    const y = height - paddingBottom - point[property] * scaleY;
+                    
+                    if (i === 0) {
+                        chartCtx.moveTo(x, y);
+                    } else {
+                        chartCtx.lineTo(x, y);
+                    }
+                });
+                
+                chartCtx.stroke();
+            }
+
+            drawLine('starch', '#8B5CF6');
+            drawLine('maltose', '#3B82F6');
+            drawLine('glucose', '#10B981');
+
+            const legendFontSize = isMobile ? Math.max(10, width * 0.03) : Math.max(11, width * 0.014);
+            chartCtx.font = legendFontSize + 'px sans-serif';
+            chartCtx.textAlign = isMobile ? 'center' : 'left';
+            
+            const labels = ['Starch', 'Maltose', 'Glucose'];
+            const colors = ['#8B5CF6', '#3B82F6', '#10B981'];
+            
+            if (isMobile) {
+                const legendY = height - paddingBottom + 20;
+                const totalWidth = labels.length * 70;
+                const startX = (width - totalWidth) / 2;
+                
+                labels.forEach((label, i) => {
+                    const x = startX + i * 70;
+                    
+                    chartCtx.strokeStyle = colors[i];
+                    chartCtx.lineWidth = 2.5;
+                    chartCtx.beginPath();
+                    chartCtx.moveTo(x, legendY);
+                    chartCtx.lineTo(x + 20, legendY);
+                    chartCtx.stroke();
+                    
+                    chartCtx.fillStyle = '#2c3e50';
+                    chartCtx.fillText(label, x + 10, legendY + 14);
+                });
+            } else {
+                const legendX = width - paddingRight - 110;
+                const legendY = paddingTop + 10;
+                
+                labels.forEach((label, i) => {
+                    const y = legendY + i * 22;
+                    
+                    chartCtx.strokeStyle = colors[i];
+                    chartCtx.lineWidth = 2;
+                    chartCtx.beginPath();
+                    chartCtx.moveTo(legendX, y);
+                    chartCtx.lineTo(legendX + 25, y);
+                    chartCtx.stroke();
+                    
+                    chartCtx.fillStyle = '#2c3e50';
+                    chartCtx.fillText(label, legendX + 32, y + 4);
+                });
+            }
+        }
+
+        function animate() {
+            if (!isRunning || isPaused) return;
+
+            const width = canvas.width / (window.devicePixelRatio || 1);
+            const height = canvas.height / (window.devicePixelRatio || 1);
+            
+            ctx.clearRect(0, 0, width, height);
+
+            const temperature = parseFloat(sliders.temperature.value);
+            const pH = parseFloat(sliders.ph.value);
+            const amylase = parseFloat(sliders.amylase.value);
+            const maltase = parseFloat(sliders.maltase.value);
+            const inhibitor = parseFloat(sliders.inhibitor.value);
+
+            const tempFactor = Math.max(0, Math.min(2, (temperature - 20) / 20));
+            const pHFactor = Math.max(0, 1 - Math.abs(pH - 7) / 3);
+            const reactionRate = tempFactor * pHFactor * 0.002;
+
+            molecules.forEach(molecule => {
+                molecule.x += molecule.vx;
+                molecule.y += molecule.vy;
+
+                if (molecule.x < 0 || molecule.x > width) molecule.vx *= -1;
+                if (molecule.y < 0 || molecule.y > height) molecule.vy *= -1;
+
+                molecule.x = Math.max(0, Math.min(width, molecule.x));
+                molecule.y = Math.max(0, Math.min(height, molecule.y));
+
+                drawMolecule(molecule.x, molecule.y, molecule.type);
+            });
+
+            if (Math.random() < reactionRate * amylase * (1 - inhibitor * 0.5)) {
+                const starchIndex = molecules.findIndex(m => m.type === 'starch');
+                if (starchIndex !== -1) {
+                    const starch = molecules[starchIndex];
+                    molecules.splice(starchIndex, 1);
+                    molecules.push({
+                        x: starch.x,
+                        y: starch.y,
+                        vx: (Math.random() - 0.5) * 2,
+                        vy: (Math.random() - 0.5) * 2,
+                        type: 'maltose'
+                    });
+                    molecules.push({
+                        x: starch.x + 20,
+                        y: starch.y,
+                        vx: (Math.random() - 0.5) * 2,
+                        vy: (Math.random() - 0.5) * 2,
+                        type: 'maltose'
+                    });
+                }
+            }
+
+            if (Math.random() < reactionRate * maltase) {
+                const maltoseIndex = molecules.findIndex(m => m.type === 'maltose');
+                if (maltoseIndex !== -1) {
+                    const maltose = molecules[maltoseIndex];
+                    molecules.splice(maltoseIndex, 1);
+                    molecules.push({
+                        x: maltose.x,
+                        y: maltose.y,
+                        vx: (Math.random() - 0.5) * 2,
+                        vy: (Math.random() - 0.5) * 2,
+                        type: 'glucose'
+                    });
+                    molecules.push({
+                        x: maltose.x + 15,
+                        y: maltose.y,
+                        vx: (Math.random() - 0.5) * 2,
+                        vy: (Math.random() - 0.5) * 2,
+                        type: 'glucose'
+                    });
+                }
+            }
+
+            const counts = updateCountsDisplay();
+
+            const now = Date.now();
+            if (now - lastUpdate >= 100) {
+                const elapsedSeconds = (now - startTime - totalPausedDuration) / 1000;
+                chartData.push({
+                    time: parseFloat(elapsedSeconds.toFixed(1)),
+                    starch: counts.starch,
+                    maltose: counts.maltose,
+                    glucose: counts.glucose
+                });
+                lastUpdate = now;
+                drawChart();
+            }
+
+            animationId = requestAnimationFrame(animate);
+        }
+
+        runBtn.addEventListener('click', () => {
+            if (isRunning) return;
+            
+            isRunning = true;
+            isPaused = false;
+            runBtn.disabled = true;
+            pauseBtn.disabled = false;
+            pauseBtn.textContent = 'Pause';
+            
+            Object.values(sliders).forEach(slider => slider.disabled = true);
+            
+            initializeMolecules();
+            startTime = Date.now();
+            lastUpdate = Date.now();
+            totalPausedDuration = 0;
+            
+            const starchCount = parseFloat(sliders.starch.value);
+            const maltoseCount = parseFloat(sliders.maltose.value);
+            const glucoseCount = parseFloat(sliders.glucose.value);
+            
+            chartData = [{
+                time: 0,
+                starch: starchCount,
+                maltose: maltoseCount,
+                glucose: glucoseCount
+            }];
+            
+            updateCountsDisplay();
+            drawChart();
+            animate();
+        });
+
+        pauseBtn.addEventListener('click', () => {
+            if (!isRunning) return;
+            
+            isPaused = !isPaused;
+            
+            if (isPaused) {
+                pauseBtn.textContent = 'Resume';
+                pausedTime = Date.now();
+                if (animationId) {
+                    cancelAnimationFrame(animationId);
+                }
+            } else {
+                pauseBtn.textContent = 'Pause';
+                totalPausedDuration += Date.now() - pausedTime;
+                animate();
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            isRunning = false;
+            isPaused = false;
+            runBtn.disabled = false;
+            pauseBtn.disabled = true;
+            pauseBtn.textContent = 'Pause';
+            
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+            }
+            
+            Object.values(sliders).forEach(slider => slider.disabled = false);
+            
+            sliders.starch.value = 2.5;
+            sliders.maltose.value = 0;
+            sliders.glucose.value = 0;
+            sliders.amylase.value = 1;
+            sliders.maltase.value = 1;
+            sliders.inhibitor.value = 0;
+            sliders.temperature.value = 35;
+            sliders.ph.value = 7;
+            
+            Object.keys(sliders).forEach(key => {
+                const slider = sliders[key];
+                const display = document.getElementById(`${key}-value`);
+                const value = parseFloat(slider.value);
+                if (key === 'temperature') {
+                    display.textContent = `${value} °C`;
+                } else {
+                    display.textContent = value.toFixed(1);
+                }
+            });
+            
+            displays.starch.textContent = '2.5';
+            displays.maltose.textContent = '0.0';
+            displays.glucose.textContent = '0.0';
+            
+            molecules = [];
+            chartData = [];
+            totalPausedDuration = 0;
+            
+            const width = canvas.width / (window.devicePixelRatio || 1);
+            const height = canvas.height / (window.devicePixelRatio || 1);
+            ctx.clearRect(0, 0, width, height);
+            
+            const chartWidth = chartCanvas.width / (window.devicePixelRatio || 1);
+            const chartHeight = chartCanvas.height / (window.devicePixelRatio || 1);
+            chartCtx.clearRect(0, 0, chartWidth, chartHeight);
+        });
+
+        const width = canvas.width / (window.devicePixelRatio || 1);
+        const height = canvas.height / (window.devicePixelRatio || 1);
+        ctx.clearRect(0, 0, width, height);
+        
+        const chartWidth = chartCanvas.width / (window.devicePixelRatio || 1);
+        const chartHeight = chartCanvas.height / (window.devicePixelRatio || 1);
+        chartCtx.clearRect(0, 0, chartWidth, chartHeight);
+    </script>
+</body>
+</html>
